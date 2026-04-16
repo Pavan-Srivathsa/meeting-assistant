@@ -247,6 +247,53 @@ a { color: var(--accent); }
 }
 .btn-paste-toggle:hover { background: var(--surface-hover); color: var(--text-primary); }
 
+/* ─── Upload button ──────────────────────────────────────────────────────── */
+.btn-upload {
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--panel-border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.btn-upload:hover:not(:disabled) { background: var(--surface-hover); color: var(--text-primary); }
+.btn-upload--loading {
+  color: var(--accent);
+  border-color: var(--accent);
+  opacity: 0.85;
+  cursor: wait;
+}
+.btn-upload:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ─── Upload error banner ────────────────────────────────────────────────── */
+.upload-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px;
+  background: rgba(248, 113, 113, 0.1);
+  border-bottom: 1px solid rgba(248, 113, 113, 0.3);
+  color: #f87171;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.upload-error-dismiss {
+  background: none;
+  border: none;
+  color: #f87171;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+
 /* ─── Paste import area ──────────────────────────────────────────────────── */
 .paste-area {
   border-bottom: 1px solid var(--panel-border);

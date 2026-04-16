@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSessionStore } from '../store/sessionStore.js'
 import { useAudioRecorder } from '../hooks/useAudioRecorder.js'
+import { useFileUpload } from '../hooks/useFileUpload.js'
 
 export function TranscriptPanel() {
   const { transcriptChunks, addTranscriptChunk } = useSessionStore()
   const { isRecording, startRecording, stopRecording } = useAudioRecorder()
+  const { isUploading, progress, uploadFile } = useFileUpload()
   const bottomRef = useRef(null)
+  const fileInputRef = useRef(null)
   const [showPaste, setShowPaste] = useState(false)
   const [pasteText, setPasteText] = useState('')
+  const [uploadError, setUploadError] = useState(null)
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -38,6 +42,19 @@ export function TranscriptPanel() {
     setShowPaste(false)
   }
 
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    // Reset input so the same file can be re-uploaded if needed
+    e.target.value = ''
+    setUploadError(null)
+    try {
+      await uploadFile(file)
+    } catch (err) {
+      setUploadError(err.message)
+    }
+  }
+
   return (
     <div className="panel">
       <div className="panel-header">
@@ -50,9 +67,26 @@ export function TranscriptPanel() {
           >
             ↳ Paste
           </button>
+          {/* Hidden file input — accepts all audio + video formats */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="audio/*,video/*"
+            style={{ display: 'none' }}
+            onChange={handleFileChange}
+          />
+          <button
+            className={`btn-upload ${isUploading ? 'btn-upload--loading' : ''}`}
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploading || isRecording}
+            title="Upload an audio or video file to transcribe"
+          >
+            {isUploading ? progress || 'Transcribing…' : '↑ Upload'}
+          </button>
           <button
             className={`btn-mic ${isRecording ? 'btn-mic--active' : ''}`}
             onClick={toggleRecording}
+            disabled={isUploading}
           >
             <span className={`mic-dot ${isRecording ? 'mic-dot--live' : ''}`} />
             {isRecording ? 'Stop' : 'Record'}
@@ -83,15 +117,27 @@ export function TranscriptPanel() {
         </div>
       )}
 
+      {uploadError && (
+        <div className="upload-error">
+          {uploadError}
+          <button className="upload-error-dismiss" onClick={() => setUploadError(null)}>✕</button>
+        </div>
+      )}
+
       <div className="panel-body transcript-body">
+        {isUploading && transcriptChunks.length === 0 && (
+          <div className="status-line">
+            <span className="pulse" /> {progress || 'Transcribing file…'}
+          </div>
+        )}
         {isRecording && transcriptChunks.length === 0 && (
           <div className="status-line">
             <span className="pulse" /> Listening — transcript appears every 30s
           </div>
         )}
-        {!isRecording && transcriptChunks.length === 0 && (
+        {!isRecording && !isUploading && transcriptChunks.length === 0 && (
           <div className="empty-hint">
-            Press Record to capture audio,<br />or use ↳ Paste to import a transcript.
+            Press Record to capture audio, use ↑ Upload for a file,<br />or use ↳ Paste to import a transcript.
           </div>
         )}
         {transcriptChunks.map((chunk, i) => (
