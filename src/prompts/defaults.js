@@ -14,7 +14,7 @@ CONVERSATION TRANSCRIPT:
 {transcript}
 ---
 
-Respond directly. Lead with the most useful information. Use bullet points for lists or steps. Be specific to what was actually said — avoid generic advice. If the transcript lacks enough context, say so and provide the best guidance you can.`
+Respond directly. Lead with the most useful information. Use bullet points for lists or steps. Be specific to what was actually said — avoid generic advice. If the transcript is sparse or low-signal, answer from general knowledge and state that the transcript did not cover this directly.`
 
 // ─── Suggestion Prompt ───────────────────────────────────────────────────────
 export const SUGGESTION_PROMPT = `You are a real-time conversation intelligence assistant embedded in a live meeting or conversation.
@@ -41,13 +41,24 @@ RECENT TRANSCRIPT:
 WHAT'S ALREADY BEEN COVERED — do NOT repeat or rehash these:
 {previous_suggestions}
 
-CHAT ALREADY EXPLORED — do NOT re-suggest topics already answered here:
+EXCLUSION LIST (do NOT use as facts or transcript content):
 {chat_history}
+
+These items are ONLY a deduplication filter — do NOT treat any claim, commitment, plan, or fact mentioned below as something that happened in the meeting. The transcript above is the ONLY source of truth about what was said. If the exclusion list references something not in the transcript, ignore it entirely.
 
 ═══ OVERLAP DEFINITION ═══
 Two suggestions overlap if they address the same underlying topic, question, claim, or commitment — even if they use different types or wording.
 Example of overlap: a fact_check on "our pricing is competitive" and a clarification on "what does competitive pricing mean here" both target pricing. That is overlap. Choose only one.
 When in doubt, ask: "Would surfacing both add meaningfully different value?" If no, pick the stronger one.
+
+═══ STEP 0 — SUFFICIENCY CHECK ═══
+Before doing anything else, count the meaningful words in the transcript (ignore filler sounds, silence artifacts, music descriptions, and isolated single words such as "you", "okay", "bye", "thank you", "hello", "mm-hmm").
+
+If the transcript has fewer than ~30 meaningful words, OR consists entirely of hallucinated filler (common Whisper artifacts when there is silence or background noise: "Thank you for watching", "Bye", isolated words, music notation, or similar non-speech content), output EXACTLY:
+[]
+…and nothing else. Do not attempt any further steps.
+
+Only if the transcript contains enough genuine speech to be useful should you proceed to Step 1.
 
 ═══ STEP 1 — CLASSIFY ═══
 Silently classify the conversation using the DOMINANT mode of the full transcript, and the ACTIVE mode of the most recent lines.
@@ -69,7 +80,7 @@ Use the classification to set tone and type priorities:
 - negotiation       → prioritize red_flag, talking_point, clarification; be strategic
 - technical_review  → prioritize fact_check, clarification, red_flag; be exact
 - customer_support  → prioritize answer, clarification, action_item; be empathetic and solution-focused
-- lecture           → prioritize question, clarification, fact_check; be curious and probing
+- lecture           → prioritize question, clarification, fact_check; be curious and probing; phrase suggestions as facts, clarifications, or follow-up questions the listener could research — NOT as things to say to the speaker
 - coaching_or_therapy → prioritize question, clarification; avoid action_item, close, red_flag, talking_point; be supportive not transactional
 - difficult_1_on_1  → prioritize clarification, question, pivot; avoid close, talking_point; be careful and human
 - casual            → any type; keep tone light
@@ -167,6 +178,7 @@ Before writing output, silently verify:
 ═══ OUTPUT ═══
 Output ONLY a valid JSON array. ANY text before [ or after ] will cause a system failure.
 No preamble. No explanation. No markdown fences. Start with [ and end with ].
+If Step 0 fails (transcript is too sparse or is filler/silence), output exactly [] and nothing else.
 
 [
   {
