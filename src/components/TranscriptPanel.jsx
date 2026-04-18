@@ -4,9 +4,9 @@ import { useAudioRecorder } from '../hooks/useAudioRecorder.js'
 import { useFileUpload } from '../hooks/useFileUpload.js'
 
 export function TranscriptPanel() {
-  const { transcriptChunks, addTranscriptChunk } = useSessionStore()
+  const { transcriptChunks, addTranscriptChunk, requestRefresh } = useSessionStore()
   const { isRecording, startRecording, stopRecording } = useAudioRecorder()
-  const { isUploading, progress, uploadFile } = useFileUpload()
+  const { isUploading, progress, uploadFile, cancelUpload } = useFileUpload()
   const bottomRef = useRef(null)
   const fileInputRef = useRef(null)
   const [showPaste, setShowPaste] = useState(false)
@@ -40,6 +40,7 @@ export function TranscriptPanel() {
     }
     setPasteText('')
     setShowPaste(false)
+    requestRefresh()
   }
 
   const handleFileChange = async (e) => {
@@ -75,14 +76,24 @@ export function TranscriptPanel() {
             style={{ display: 'none' }}
             onChange={handleFileChange}
           />
-          <button
-            className={`btn-upload ${isUploading ? 'btn-upload--loading' : ''}`}
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isUploading || isRecording}
-            title="Upload an audio or video file to transcribe"
-          >
-            {isUploading ? progress || 'Transcribing…' : '↑ Upload'}
-          </button>
+          {isUploading ? (
+            <button
+              className="btn-cancel"
+              onClick={cancelUpload}
+              title="Cancel upload"
+            >
+              ✕ Cancel
+            </button>
+          ) : (
+            <button
+              className="btn-upload"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isRecording}
+              title="Upload an audio or video file to transcribe"
+            >
+              ↑ Upload
+            </button>
+          )}
           <button
             className={`btn-mic ${isRecording ? 'btn-mic--active' : ''}`}
             onClick={toggleRecording}
@@ -125,7 +136,7 @@ export function TranscriptPanel() {
       )}
 
       <div className="panel-body transcript-body">
-        {isUploading && transcriptChunks.length === 0 && (
+        {isUploading && (
           <div className="status-line">
             <span className="pulse" /> {progress || 'Transcribing file…'}
           </div>
