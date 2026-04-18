@@ -2,7 +2,9 @@ import { create } from 'zustand'
 import {
   SUGGESTION_PROMPT,
   CHAT_PROMPT,
+  DETAIL_PROMPT,
   DEFAULT_SUGGESTION_CONTEXT_SECONDS,
+  DEFAULT_CHAT_CONTEXT_SECONDS,
   DEFAULT_MODEL,
 } from '../prompts/defaults.js'
 import { getApiKey as readKey, setApiKey as writeKey } from '../api/groq.js'
@@ -19,7 +21,9 @@ export const useSessionStore = create((set, get) => ({
   settings: {
     suggestionPrompt: SUGGESTION_PROMPT,
     chatPrompt: CHAT_PROMPT,
+    detailPrompt: DETAIL_PROMPT,
     contextWindowSecs: DEFAULT_SUGGESTION_CONTEXT_SECONDS,
+    chatContextSecs: DEFAULT_CHAT_CONTEXT_SECONDS,
     model: DEFAULT_MODEL,
   },
   updateSettings(patch) {
@@ -29,6 +33,10 @@ export const useSessionStore = create((set, get) => ({
   // ─── Recording state ────────────────────────────────────────────────────────
   isRecording: false,
   setRecording(val) { set({ isRecording: val }) },
+
+  // ─── Flush chunk (registered by useAudioRecorder) ───────────────────────────
+  _flushChunk: null,
+  registerFlushChunk(fn) { set({ _flushChunk: fn }) },
 
   // ─── Transcript ─────────────────────────────────────────────────────────────
   // Each chunk: { text: string, timestamp: number }
@@ -44,7 +52,6 @@ export const useSessionStore = create((set, get) => ({
   },
 
   // ─── Suggestions ────────────────────────────────────────────────────────────
-  // Each batch: { timestamp: number, suggestions: [{ type, preview, detail_prompt }] }
   suggestionBatches: [],
   isLoadingSuggestions: false,
   setLoadingSuggestions(val) { set({ isLoadingSuggestions: val }) },
@@ -97,47 +104,10 @@ export const useSessionStore = create((set, get) => ({
   },
 
   // ─── Suggestion refresh trigger ─────────────────────────────────────────────
-  // Incrementing this fires an immediate refresh in useSuggestions
   refreshTrigger: 0,
   requestRefresh() { set(state => ({ refreshTrigger: state.refreshTrigger + 1 })) },
 
-  // ─── Chat history sessions ───────────────────────────────────────────────────
-  // Each session: { id, title, savedAt, chatMessages, transcriptChunks, suggestionBatches }
-  sessions: JSON.parse(localStorage.getItem('chat_sessions') || '[]'),
-
-  saveCurrentSession(title) {
-    const { chatMessages, transcriptChunks, suggestionBatches } = get()
-    if (!chatMessages.length && !transcriptChunks.length) return
-    const session = {
-      id: `session-${Date.now()}`,
-      title,
-      savedAt: Date.now(),
-      chatMessages,
-      transcriptChunks,
-      suggestionBatches,
-    }
-    const sessions = [session, ...get().sessions]
-    localStorage.setItem('chat_sessions', JSON.stringify(sessions))
-    set({ sessions })
-  },
-
-  loadSession(id) {
-    const session = get().sessions.find(s => s.id === id)
-    if (!session) return
-    set({
-      chatMessages: session.chatMessages,
-      transcriptChunks: session.transcriptChunks,
-      suggestionBatches: session.suggestionBatches,
-      isRecording: false,
-    })
-  },
-
-  deleteSession(id) {
-    const sessions = get().sessions.filter(s => s.id !== id)
-    localStorage.setItem('chat_sessions', JSON.stringify(sessions))
-    set({ sessions })
-  },
-
+  // ─── Session clear ───────────────────────────────────────────────────────────
   clearCurrentSession() {
     set({
       chatMessages: [],
@@ -160,6 +130,28 @@ export const useSessionStore = create((set, get) => ({
   getFullTranscript() {
     return get()
       .transcriptChunks
+      .map(c => c.text)
+      .join(' ')
+      .trim()
+  },
+  getChatTranscript() {
+    const { transcriptChunks, settings } = get()
+    if (!settings.chatContextSecs) {
+      return transcriptChunks.map(c => c.text).join(' ').trim()
+    }
+    const cutoff = Date.now() - settings.chatContextSecs * 1000
+    return transcriptChunks
+      .filter(c => c.timestamp >= cutoff)
+      .map(c => c.text)
+      .join(' ')
+      .trim()
+  },
+  getTranscriptLastNSeconds(secs) {
+    const { transcriptChunks } = get()
+    if (!secs) return transcriptChunks.map(c => c.text).join(' ').trim()
+    const cutoff = Date.now() - secs * 1000
+    return transcriptChunks
+      .filter(c => c.timestamp >= cutoff)
       .map(c => c.text)
       .join(' ')
       .trim()

@@ -33,7 +33,7 @@ export async function generateSuggestions(transcript, { prompt, model, previousB
         },
         { role: 'user', content: filledPrompt },
       ],
-      temperature: 0.65,
+      temperature: 0.5,
       max_tokens: 1400,
     }),
   })
@@ -43,14 +43,42 @@ export async function generateSuggestions(transcript, { prompt, model, previousB
 
   if (!raw) return []
 
-  try {
-    // Strip markdown fences if model wraps anyway
-    const clean = raw.replace(/^```(?:json)?\s*/m, '').replace(/\s*```$/m, '').trim()
+  const tryParse = (text) => {
+    const clean = text.replace(/^```(?:json)?\s*/m, '').replace(/\s*```$/m, '').trim()
     const parsed = JSON.parse(clean)
     if (!Array.isArray(parsed)) throw new Error('Not an array')
     return parsed.slice(0, 3)
-  } catch (err) {
-    console.error('[Suggestions] Failed to parse response:', raw, err)
-    return []
+  }
+
+  try {
+    return tryParse(raw)
+  } catch (firstErr) {
+    console.warn('[Suggestions] First parse failed, retrying with repair prompt:', firstErr.message)
+
+    const repair = await groqFetch('/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        messages: [
+          {
+            role: 'system',
+            content: 'Fix the following malformed JSON so it is a valid JSON array of exactly 3 objects each with keys: type, urgency, preview, detail_prompt. Output ONLY the fixed JSON array — nothing else.',
+          },
+          { role: 'user', content: raw },
+        ],
+        temperature: 0,
+        max_tokens: 1400,
+      }),
+    })
+
+    const repairData = await repair.json()
+    const repairRaw = repairData.choices?.[0]?.message?.content || ''
+    try {
+      return tryParse(repairRaw)
+    } catch (secondErr) {
+      console.error('[Suggestions] Repair parse also failed:', repairRaw, secondErr)
+      throw new Error(`Failed to parse suggestions after repair: ${secondErr.message}`)
+    }
   }
 }

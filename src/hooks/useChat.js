@@ -9,21 +9,31 @@ export function useChat() {
     addAssistantPlaceholder,
     appendToMessage,
     finalizeMessage,
+    getChatTranscript,
     getFullTranscript,
     settings,
   } = useSessionStore()
 
-  const sendMessage = useCallback(async (question) => {
+  // mode: 'chat' (default) uses chatPrompt + chatContextSecs window
+  //       'detail' uses detailPrompt + full transcript for maximum context
+  const sendMessage = useCallback(async (question, mode = 'chat') => {
     if (!question?.trim()) return
 
-    const transcript = getFullTranscript()
+    const transcript = mode === 'detail'
+      ? getFullTranscript()
+      : getChatTranscript()
+
+    const systemPrompt = mode === 'detail'
+      ? settings.detailPrompt
+      : settings.chatPrompt
+
     addUserMessage(question.trim())
     const msgId = addAssistantPlaceholder()
 
     await streamChat({
       transcript,
       question: question.trim(),
-      systemPrompt: settings.chatPrompt,
+      systemPrompt,
       model: settings.model,
       onToken: (token) => appendToMessage(msgId, token),
       onDone: () => finalizeMessage(msgId),
@@ -32,7 +42,7 @@ export function useChat() {
         finalizeMessage(msgId)
       },
     })
-  }, [getFullTranscript, addUserMessage, addAssistantPlaceholder, appendToMessage, finalizeMessage, settings])
+  }, [getChatTranscript, getFullTranscript, addUserMessage, addAssistantPlaceholder, appendToMessage, finalizeMessage, settings])
 
   return { chatMessages, sendMessage }
 }
