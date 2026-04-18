@@ -4,6 +4,7 @@ import { SuggestionsPanel } from './components/SuggestionsPanel.jsx'
 import { ChatPanel } from './components/ChatPanel.jsx'
 import { SettingsModal } from './components/SettingsModal.jsx'
 import { ExportButton } from './components/ExportButton.jsx'
+import { ChatHistorySidebar } from './components/ChatHistorySidebar.jsx'
 import { useSessionStore } from './store/sessionStore.js'
 
 export default function App() {
@@ -34,6 +35,7 @@ export default function App() {
       </header>
 
       <main className="app-main">
+        <ChatHistorySidebar />
         <TranscriptPanel />
         <SuggestionsPanel />
         <ChatPanel />

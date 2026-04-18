@@ -5,7 +5,7 @@ import { SuggestionCard } from './SuggestionCard.jsx'
 
 export function SuggestionsPanel() {
   const { suggestionBatches, isLoadingSuggestions } = useSessionStore()
-  const { refresh } = useSuggestions()
+  const { refresh, error } = useSuggestions()
   const { sendMessage } = useChat()
 
   const handleCardClick = suggestion => {
@@ -27,12 +27,15 @@ export function SuggestionsPanel() {
       </div>
 
       <div className="panel-body suggestions-body">
+        {error && (
+          <div className="suggestion-error">{error}</div>
+        )}
         {isLoadingSuggestions && suggestionBatches.length === 0 && (
           <div className="loading-hint">Analyzing transcript…</div>
         )}
-        {!isLoadingSuggestions && suggestionBatches.length === 0 && (
+        {!isLoadingSuggestions && !error && suggestionBatches.length === 0 && (
           <div className="empty-hint">
-            Suggestions appear automatically every 30s while recording.
+            Suggestions appear automatically once there's transcript content.
             <br />Hit Refresh anytime.
           </div>
         )}

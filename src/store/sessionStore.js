@@ -96,6 +96,57 @@ export const useSessionStore = create((set, get) => ({
     }))
   },
 
+  // ─── Suggestion refresh trigger ─────────────────────────────────────────────
+  // Incrementing this fires an immediate refresh in useSuggestions
+  refreshTrigger: 0,
+  requestRefresh() { set(state => ({ refreshTrigger: state.refreshTrigger + 1 })) },
+
+  // ─── Chat history sessions ───────────────────────────────────────────────────
+  // Each session: { id, title, savedAt, chatMessages, transcriptChunks, suggestionBatches }
+  sessions: JSON.parse(localStorage.getItem('chat_sessions') || '[]'),
+
+  saveCurrentSession(title) {
+    const { chatMessages, transcriptChunks, suggestionBatches } = get()
+    if (!chatMessages.length && !transcriptChunks.length) return
+    const session = {
+      id: `session-${Date.now()}`,
+      title,
+      savedAt: Date.now(),
+      chatMessages,
+      transcriptChunks,
+      suggestionBatches,
+    }
+    const sessions = [session, ...get().sessions]
+    localStorage.setItem('chat_sessions', JSON.stringify(sessions))
+    set({ sessions })
+  },
+
+  loadSession(id) {
+    const session = get().sessions.find(s => s.id === id)
+    if (!session) return
+    set({
+      chatMessages: session.chatMessages,
+      transcriptChunks: session.transcriptChunks,
+      suggestionBatches: session.suggestionBatches,
+      isRecording: false,
+    })
+  },
+
+  deleteSession(id) {
+    const sessions = get().sessions.filter(s => s.id !== id)
+    localStorage.setItem('chat_sessions', JSON.stringify(sessions))
+    set({ sessions })
+  },
+
+  clearCurrentSession() {
+    set({
+      chatMessages: [],
+      transcriptChunks: [],
+      suggestionBatches: [],
+      isRecording: false,
+    })
+  },
+
   // ─── Derived helpers ─────────────────────────────────────────────────────────
   getRecentTranscript() {
     const { transcriptChunks, settings } = get()
