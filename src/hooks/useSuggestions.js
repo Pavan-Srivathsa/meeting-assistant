@@ -33,7 +33,6 @@ export function useSuggestions() {
     isLoadingRef.current = true
     setLoadingSuggestions(true)
     setError(null)
-    lastTranscriptRef.current = state.getRecentTranscript() // track recent for 30s drift check
 
     console.log('[Suggestions] Generating, transcript length:', transcript.length, useFullContext ? '(full)' : '(recent)')
 
@@ -47,9 +46,10 @@ export function useSuggestions() {
       console.log('[Suggestions] Got:', suggestions)
       if (suggestions.length > 0) {
         addSuggestionBatch(suggestions)
-      } else {
-        setError('Model returned no suggestions — check the console for the raw response.')
+        lastTranscriptRef.current = state.getRecentTranscript()
       }
+      // Empty array = Step 0 fired (sparse/filler transcript) — silently skip,
+      // leave lastTranscriptRef unchanged so the next tick re-evaluates.
     } catch (err) {
       console.error('[Suggestions] Error:', err)
       setError(err.message || 'Failed to generate suggestions')

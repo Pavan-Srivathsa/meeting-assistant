@@ -51,7 +51,9 @@ export async function generateSuggestions(transcript, { prompt, model, previousB
   }
 
   try {
-    return tryParse(raw)
+    const result = tryParse(raw)
+    if (result.length === 0) return []  // Step 0 fired — transcript was too sparse
+    return result
   } catch (firstErr) {
     console.warn('[Suggestions] First parse failed, retrying with repair prompt:', firstErr.message)
 
