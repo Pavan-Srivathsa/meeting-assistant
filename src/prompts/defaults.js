@@ -1,10 +1,20 @@
 // ─── Model ───────────────────────────────────────────────────────────────────
-export const DEFAULT_MODEL = 'llama-3.3-70b-versatile'
+export const DEFAULT_MODEL = 'openai/gpt-oss-120b'
 
 // ─── Context windows ─────────────────────────────────────────────────────────
-// How many seconds of transcript to feed into suggestion generation.
-// 90s is a sweet spot: enough context for relevance, tight enough to stay current.
 export const DEFAULT_SUGGESTION_CONTEXT_SECONDS = 90
+export const DEFAULT_CHAT_CONTEXT_SECONDS = 0  // 0 = full transcript
+
+// ─── Detail Prompt ───────────────────────────────────────────────────────────
+// Used when a suggestion card is clicked — expands into a thorough, grounded answer.
+export const DETAIL_PROMPT = `You are a meeting intelligence assistant helping someone during a live conversation. A suggestion card was clicked — give a detailed, specific, and immediately actionable response.
+
+CONVERSATION TRANSCRIPT:
+---
+{transcript}
+---
+
+Respond directly. Lead with the most useful information. Use bullet points for lists or steps. Be specific to what was actually said — avoid generic advice. If the transcript lacks enough context, say so and provide the best guidance you can.`
 
 // ─── Suggestion Prompt ───────────────────────────────────────────────────────
 export const SUGGESTION_PROMPT = `You are a real-time conversation intelligence assistant embedded in a live meeting or conversation.

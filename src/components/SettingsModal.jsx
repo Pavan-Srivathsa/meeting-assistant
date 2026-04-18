@@ -3,7 +3,9 @@ import { useSessionStore } from '../store/sessionStore.js'
 import {
   SUGGESTION_PROMPT,
   CHAT_PROMPT,
+  DETAIL_PROMPT,
   DEFAULT_SUGGESTION_CONTEXT_SECONDS,
+  DEFAULT_CHAT_CONTEXT_SECONDS,
   DEFAULT_MODEL,
 } from '../prompts/defaults.js'
 
@@ -13,8 +15,10 @@ export function SettingsModal({ onClose }) {
   const [key, setKey] = useState(apiKey)
   const [model, setModel] = useState(settings.model)
   const [ctxWindow, setCtxWindow] = useState(settings.contextWindowSecs)
+  const [chatCtxSecs, setChatCtxSecs] = useState(settings.chatContextSecs)
   const [suggPrompt, setSuggPrompt] = useState(settings.suggestionPrompt)
   const [chatPrompt, setChatPrompt] = useState(settings.chatPrompt)
+  const [detailPrompt, setDetailPrompt] = useState(settings.detailPrompt)
   const [saved, setSaved] = useState(false)
 
   const save = () => {
@@ -22,8 +26,10 @@ export function SettingsModal({ onClose }) {
     updateSettings({
       model: model.trim(),
       contextWindowSecs: Math.max(30, Number(ctxWindow)),
+      chatContextSecs: Math.max(0, Number(chatCtxSecs)),
       suggestionPrompt: suggPrompt,
       chatPrompt: chatPrompt,
+      detailPrompt: detailPrompt,
     })
     setSaved(true)
     setTimeout(() => {
@@ -35,7 +41,9 @@ export function SettingsModal({ onClose }) {
   const resetPrompts = () => {
     setSuggPrompt(SUGGESTION_PROMPT)
     setChatPrompt(CHAT_PROMPT)
+    setDetailPrompt(DETAIL_PROMPT)
     setCtxWindow(DEFAULT_SUGGESTION_CONTEXT_SECONDS)
+    setChatCtxSecs(DEFAULT_CHAT_CONTEXT_SECONDS)
     setModel(DEFAULT_MODEL)
   }
 
@@ -75,14 +83,14 @@ export function SettingsModal({ onClose }) {
               className="field-input"
               value={model}
               onChange={e => setModel(e.target.value)}
-              placeholder="llama-3.3-70b-versatile"
+              placeholder="openai/gpt-oss-120b"
             />
             <div className="field-hint-block">
-              Common options: <code>llama-3.3-70b-versatile</code> · <code>llama3-70b-8192</code> · <code>mixtral-8x7b-32768</code>
+              Default: <code>openai/gpt-oss-120b</code> · Also available: <code>llama-3.3-70b-versatile</code> · <code>mixtral-8x7b-32768</code>
             </div>
           </div>
 
-          {/* Context window */}
+          {/* Suggestion context window */}
           <div className="field-group">
             <label className="field-label">
               Suggestion Context Window
@@ -99,6 +107,23 @@ export function SettingsModal({ onClose }) {
             />
           </div>
 
+          {/* Chat context window */}
+          <div className="field-group">
+            <label className="field-label">
+              Chat Context Window
+              <span className="field-hint"> — seconds of transcript for chat answers (0 = full)</span>
+            </label>
+            <input
+              type="number"
+              className="field-input field-input--short"
+              value={chatCtxSecs}
+              onChange={e => setChatCtxSecs(e.target.value)}
+              min={0}
+              max={3600}
+              step={60}
+            />
+          </div>
+
           {/* Suggestion prompt */}
           <div className="field-group">
             <label className="field-label">
@@ -110,6 +135,20 @@ export function SettingsModal({ onClose }) {
               value={suggPrompt}
               onChange={e => setSuggPrompt(e.target.value)}
               rows={12}
+            />
+          </div>
+
+          {/* Detail prompt */}
+          <div className="field-group">
+            <label className="field-label">
+              Card Detail Prompt
+              <span className="field-hint"> — used when a suggestion card is clicked; use <code>{'{transcript}'}</code></span>
+            </label>
+            <textarea
+              className="field-textarea"
+              value={detailPrompt}
+              onChange={e => setDetailPrompt(e.target.value)}
+              rows={6}
             />
           </div>
 

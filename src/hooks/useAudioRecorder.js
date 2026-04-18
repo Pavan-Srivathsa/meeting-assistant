@@ -1,4 +1,4 @@
-import { useRef, useCallback } from 'react'
+import { useRef, useCallback, useEffect } from 'react'
 import { useSessionStore } from '../store/sessionStore.js'
 import { transcribeAudio } from '../api/transcribe.js'
 
@@ -18,7 +18,7 @@ export function useAudioRecorder() {
   const timeoutRef = useRef(null)
   const activeRef = useRef(false)
 
-  const { isRecording, setRecording, addTranscriptChunk } = useSessionStore()
+  const { isRecording, setRecording, addTranscriptChunk, registerFlushChunk } = useSessionStore()
 
   const processAndRestart = useCallback(async () => {
     if (!activeRef.current) return
@@ -98,5 +98,36 @@ export function useAudioRecorder() {
     setRecording(false)
   }, [addTranscriptChunk, setRecording])
 
-  return { isRecording, startRecording, stopRecording }
+  // Flush the current in-progress chunk: stop early, await transcription, restart.
+  // Used by the manual Refresh button so the latest spoken words land in the
+  // transcript before suggestion generation fires.
+  const flushChunk = useCallback(() => new Promise((resolve) => {
+    if (!activeRef.current || recorderRef.current?.state !== 'recording') {
+      resolve()
+      return
+    }
+
+    clearTimeout(timeoutRef.current)
+
+    recorderRef.current.onstop = async () => {
+      const blob = new Blob(chunksRef.current, { type: 'audio/webm;codecs=opus' })
+      chunksRef.current = []
+      try {
+        const text = await transcribeAudio(blob)
+        if (text) addTranscriptChunk(text)
+      } catch (err) {
+        console.error('[flushChunk error]', err)
+      }
+      startChunk()
+      resolve()
+    }
+
+    recorderRef.current.stop()
+  }), [addTranscriptChunk, startChunk])
+
+  useEffect(() => {
+    registerFlushChunk(flushChunk)
+  }, [flushChunk, registerFlushChunk])
+
+  return { isRecording, startRecording, stopRecording, flushChunk }
 }

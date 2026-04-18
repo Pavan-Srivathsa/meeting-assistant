@@ -4,12 +4,17 @@ import { useChat } from '../hooks/useChat.js'
 import { SuggestionCard } from './SuggestionCard.jsx'
 
 export function SuggestionsPanel() {
-  const { suggestionBatches, isLoadingSuggestions } = useSessionStore()
+  const { suggestionBatches, isLoadingSuggestions, isRecording, _flushChunk } = useSessionStore()
   const { refresh, error } = useSuggestions()
   const { sendMessage } = useChat()
 
   const handleCardClick = suggestion => {
-    sendMessage(suggestion.detail_prompt)
+    sendMessage(suggestion.detail_prompt, 'detail')
+  }
+
+  const handleRefresh = async () => {
+    if (isRecording && _flushChunk) await _flushChunk()
+    refresh(true)
   }
 
   return (
@@ -18,7 +23,7 @@ export function SuggestionsPanel() {
         <span className="panel-title">Live Suggestions</span>
         <button
           className={`btn-refresh ${isLoadingSuggestions ? 'btn-refresh--loading' : ''}`}
-          onClick={refresh}
+          onClick={handleRefresh}
           disabled={isLoadingSuggestions}
         >
           <span className="refresh-icon">↻</span>
